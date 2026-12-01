@@ -4,18 +4,12 @@ declare(strict_types=1);
 
 namespace Koco\Kafka\Messenger;
 
-use function explode;
 use Koco\Kafka\RdKafka\RdKafkaFactory;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use const RD_KAFKA_RESP_ERR__ASSIGN_PARTITIONS;
-use const RD_KAFKA_RESP_ERR__REVOKE_PARTITIONS;
 use RdKafka\Conf as KafkaConf;
 use RdKafka\KafkaConsumer;
 use RdKafka\TopicPartition;
-use function sprintf;
-use function str_replace;
-use function strpos;
 use Symfony\Component\Messenger\Transport\Serialization\SerializerInterface;
 use Symfony\Component\Messenger\Transport\TransportFactoryInterface;
 use Symfony\Component\Messenger\Transport\TransportInterface;
@@ -76,14 +70,14 @@ class KafkaTransportFactory implements TransportFactoryInterface
                 $conf,
                 $options['topic']['name'],
                 $options['flushTimeout'] ?? 10000,
-                $options['flushRetries'] ?? 0
+                $options['flushRetries'] ?? 0,
             ),
             new KafkaReceiverProperties(
                 $conf,
                 $options['topic']['name'],
                 $options['receiveTimeout'] ?? 10000,
-                $options['commitAsync'] ?? false
-            )
+                $options['commitAsync'] ?? false,
+            ),
         );
     }
 
@@ -102,14 +96,14 @@ class KafkaTransportFactory implements TransportFactoryInterface
 
     private function createRebalanceCb(LoggerInterface $logger, bool $isCooperative = false): \Closure
     {
-        return function (KafkaConsumer $kafka, $err, ?array $topicPartitions = null) use ($logger, $isCooperative) {
+        return static function (KafkaConsumer $kafka, $err, ?array $topicPartitions = null) use ($logger, $isCooperative): void {
             /** @var TopicPartition[] $topicPartitions */
             $topicPartitions = $topicPartitions ?? [];
 
             switch ($err) {
                 case RD_KAFKA_RESP_ERR__ASSIGN_PARTITIONS:
                     foreach ($topicPartitions as $topicPartition) {
-                        $logger->info(sprintf('Assign: %s %s %s', $topicPartition->getTopic(), $topicPartition->getPartition(), $topicPartition->getOffset()));
+                        $logger->info(\sprintf('Assign: %s %s %s', $topicPartition->getTopic(), $topicPartition->getPartition(), $topicPartition->getOffset()));
                     }
 
                     if ($isCooperative) {
@@ -121,7 +115,7 @@ class KafkaTransportFactory implements TransportFactoryInterface
 
                 case RD_KAFKA_RESP_ERR__REVOKE_PARTITIONS:
                     foreach ($topicPartitions as $topicPartition) {
-                        $logger->info(sprintf('Revoke: %s %s %s', $topicPartition->getTopic(), $topicPartition->getPartition(), $topicPartition->getOffset()));
+                        $logger->info(\sprintf('Revoke: %s %s %s', $topicPartition->getTopic(), $topicPartition->getPartition(), $topicPartition->getOffset()));
                     }
 
                     if ($isCooperative) {
